@@ -82,7 +82,7 @@
     <div class="modal-content small">
       <div class="modal-header"><h3 id="entryTitle">AP Statistics Semester 1 Exam</h3></div>
       <div class="modal-body">
-        <p style="margin-bottom: 16px; color: #444;">Enter your name to begin. Your answers save automatically as you work. Do not leave this tab during the exam.</p>
+        <p style="margin-bottom: 16px; color: #444;">Enter your name to begin. Your answers save automatically as you work. Keep this window maximized. Do not leave this tab or use split-screen during the exam.</p>
         <label style="font-weight: bold; display: block; margin-bottom: 6px;">Student Full Name:</label>
         <input type="text" id="entryName" placeholder="e.g., Jane Doe" style="width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; margin-bottom: 14px;">
         <label style="font-weight: bold; display: block; margin-bottom: 6px;">Class Period:</label>
@@ -107,7 +107,7 @@
       </div>
     </div>
 
-    <div id="warningBanner">Warning (Strike 1): You navigated away from the exam tab. Leaving again will lock your exam and require your teacher to unlock it.</div>
+    <div id="warningBanner">Warning (Strike 1): You left the exam window or used split-screen. Doing so again will lock your exam and require your teacher to unlock it.</div>
 
     <div class="bb-main">
       <div class="bb-pane bb-pane-left" id="promptPane"></div>
@@ -327,6 +327,14 @@
       var name = document.getElementById('entryName').value.trim();
       var period = document.getElementById('entryPeriod').value.trim();
       if (!name) { alert('Please enter your full name to begin.'); return; }
+      var startSnapshot = viewportSnapshot();
+      if (startSnapshot.availWidth && startSnapshot.outerWidth < startSnapshot.availWidth * 0.88) {
+        alert('Please maximize the exam window and exit split-screen before beginning.');
+        return;
+      }
+      captureViewportBaseline(startSnapshot);
+      splitScreenSince = null;
+      splitScreenEpisode = false;
       state.name = name;
       state.period = period || 'N/A';
       if (!state.startedAt) state.startedAt = Date.now();
@@ -581,32 +589,168 @@
     function nextQuestion() { if (state.index < N - 1) renderQuestion(state.index + 1); }
     function prevQuestion() { if (state.index > 0) renderQuestion(state.index - 1); }
 
-    // Smart Focus Detector: only a real tab-switch counts as a departure.
-    // Opening the NumWorks or Formula drawer, or clicking the symbol toolbar,
-    // never hides the document, so those never count. A departure is counted
-    // when the student COMES BACK to the tab, not when they leave: a reload
-    // or crash also hides the document, but the page is destroyed before it
-    // ever becomes visible again, so a reload never counts as a departure.
+    // Focus + split-screen detector.
+    //
+    // The old visibility-only check missed split-screen: the exam remains
+    // visible beside another window/app, so visibilitychange never fires.
+    // This version therefore watches three signals and de-duplicates them
+    // into one strike per departure episode:
+    //   1. visibilitychange for tab switches/minimizing;
+    //   2. window blur/focus for interacting with another pane or app,
+    //      while ignoring focus moving into the embedded calculator iframe;
+    //   3. sustained viewport shrinkage for OS split-screen, snapped
+    //      windows, and in-browser split tabs.
+    // Opening the calculator/formula drawers does not resize the browser
+    // window. Browser zoom is handled by comparing physical viewport width
+    // (innerWidth * devicePixelRatio), which stays constant when zooming in
+    // Chromium instead of dropping as it does in split-screen.
     var hiddenAt = null;
+    var focusLostAt = null;
+    var splitScreenSince = null;
+    var splitScreenEpisode = false;
+    var viewportBaseline = null;
+    var lastDepartureCountedAt = 0;
+
+    function examIsActive() {
+      return !!(state.startedAt && !state.submitted && !state.locked);
+    }
+
+    function countDeparture(reason) {
+      if (!examIsActive()) return;
+      var now = Date.now();
+      // A tab switch can produce blur, visibility, focus, and resize events
+      // for the same departure. Count that episode once.
+      if (now - lastDepartureCountedAt < 2000) return;
+      lastDepartureCountedAt = now;
+      state.departures++;
+      state.departureLog.push(new Date().toLocaleTimeString() + ' (' + reason + ')');
+      state.strikes++;
+      saveState();
+      if (state.strikes === 1) {
+        var banner = document.getElementById('warningBanner');
+        banner.textContent = 'Warning (Strike 1): ' + reason + '. Leaving the exam window or using split-screen again will lock your exam and require your teacher to unlock it.';
+        banner.style.display = 'block';
+      } else if (state.strikes >= 2) {
+        triggerLockout();
+      }
+    }
+
+    function viewportSnapshot() {
+      var dpr = window.devicePixelRatio || 1;
+      var innerWidth = window.innerWidth || 0;
+      var innerHeight = window.innerHeight || 0;
+      return {
+        innerWidth: innerWidth,
+        innerHeight: innerHeight,
+        outerWidth: window.outerWidth || innerWidth,
+        outerHeight: window.outerHeight || innerHeight,
+        availWidth: (window.screen && (screen.availWidth || screen.width)) || innerWidth,
+        availHeight: (window.screen && (screen.availHeight || screen.height)) || innerHeight,
+        dpr: dpr,
+        physicalInnerWidth: innerWidth * dpr,
+        physicalInnerHeight: innerHeight * dpr
+      };
+    }
+
+    function captureViewportBaseline(snapshot) {
+      viewportBaseline = snapshot || viewportSnapshot();
+    }
+
+    function windowIsSplitScreen(snapshot) {
+      if (!viewportBaseline) return false;
+      var s = snapshot || viewportSnapshot();
+
+      // Rotating a tablet or moving to another display changes the screen
+      // dimensions. If the window still fills the available width, that is
+      // not split-screen; adopt the new display as the baseline.
+      var screenChanged = Math.abs(s.availWidth - viewportBaseline.availWidth) > 40 ||
+        Math.abs(s.availHeight - viewportBaseline.availHeight) > 40;
+      if (screenChanged && s.availWidth && s.outerWidth >= s.availWidth * 0.9) {
+        captureViewportBaseline(s);
+        return false;
+      }
+
+      var widthShrank = viewportBaseline.physicalInnerWidth > 0 &&
+        s.physicalInnerWidth <= viewportBaseline.physicalInnerWidth * 0.88;
+      var heightShrank = viewportBaseline.outerHeight > 0 &&
+        s.outerHeight <= viewportBaseline.outerHeight * 0.82;
+      return !!(widthShrank || heightShrank);
+    }
+
+    function checkSplitScreen() {
+      if (!examIsActive()) return;
+      var s = viewportSnapshot();
+      if (!viewportBaseline) {
+        captureViewportBaseline(s);
+        return;
+      }
+
+      if (windowIsSplitScreen(s)) {
+        if (splitScreenSince === null) splitScreenSince = Date.now();
+        if (!splitScreenEpisode && Date.now() - splitScreenSince >= 1000) {
+          splitScreenEpisode = true;
+          countDeparture('Split-screen or a resized exam window was detected');
+        }
+        return;
+      }
+
+      splitScreenSince = null;
+      if (splitScreenEpisode &&
+          s.physicalInnerWidth >= viewportBaseline.physicalInnerWidth * 0.94 &&
+          s.outerHeight >= viewportBaseline.outerHeight * 0.9) {
+        splitScreenEpisode = false;
+      }
+
+      // If the student started in a smaller window and then maximized it,
+      // use the larger size as the baseline for later split-screen checks.
+      if (!splitScreenEpisode &&
+          s.physicalInnerWidth > viewportBaseline.physicalInnerWidth * 1.08) {
+        captureViewportBaseline(s);
+      }
+    }
+
     document.addEventListener('visibilitychange', function() {
       if (document.visibilityState === 'hidden') {
-        if (!state.startedAt || state.submitted || state.locked) return;
+        if (!examIsActive()) return;
         hiddenAt = Date.now();
+        focusLostAt = null;
         return;
       }
       if (hiddenAt === null) return;
       hiddenAt = null;
-      if (!state.startedAt || state.submitted || state.locked) return;
-      state.departures++;
-      state.departureLog.push(new Date().toLocaleTimeString());
-      state.strikes++;
-      saveState();
-      if (state.strikes === 1) {
-        document.getElementById('warningBanner').style.display = 'block';
-      } else if (state.strikes >= 2) {
-        triggerLockout();
+      focusLostAt = null;
+      // Count on return, as before: a reload destroys this page before it
+      // can become visible again, so reloading/resuming is not a departure.
+      countDeparture('You left the exam tab');
+    });
+
+    window.addEventListener('blur', function() {
+      if (!examIsActive()) return;
+      window.setTimeout(function() {
+        if (!examIsActive() || document.visibilityState === 'hidden') return;
+        var active = document.activeElement;
+        // Clicking into NumWorks moves focus to its iframe. That is still
+        // inside the exam and must never count as leaving.
+        if (active && active.tagName === 'IFRAME') return;
+        if (!document.hasFocus()) focusLostAt = Date.now();
+      }, 250);
+    });
+
+    window.addEventListener('focus', function() {
+      if (focusLostAt === null) return;
+      var lostAt = focusLostAt;
+      focusLostAt = null;
+      if (hiddenAt !== null) return;
+      if (Date.now() - lostAt >= 750) {
+        countDeparture('You left the exam window');
       }
     });
+
+    window.addEventListener('resize', checkSplitScreen);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', checkSplitScreen);
+    }
+    window.setInterval(checkSplitScreen, 500);
 
     function triggerLockout() {
       state.locked = true;
@@ -623,6 +767,10 @@
       if (entered === EXAM.pin) {
         state.locked = false;
         state.strikes = 0;
+        splitScreenSince = null;
+        splitScreenEpisode = false;
+        focusLostAt = null;
+        hiddenAt = null;
         if (state.lockStart) state.pausedMs += Date.now() - state.lockStart;
         state.lockStart = null;
         document.getElementById('lockoutModal').style.display = 'none';
