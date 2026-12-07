@@ -49,6 +49,13 @@
     .modal-body { flex: 1; padding: 20px; overflow-y: auto; }
     .close-btn { background: none; border: none; color: white; font-size: 1.5rem; cursor: pointer; }
     #numworksDrawer, #formulaDrawer { z-index: 1500; }
+    .calc-tabs { display: flex; gap: 6px; align-items: center; }
+    .calc-tab { background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.45); border-radius: 6px; padding: 6px 12px; font-size: 0.9rem; font-weight: bold; cursor: pointer; }
+    .calc-tab.active { background: #fff; color: var(--cb-blue); }
+    #desmosCalc { width: 100%; height: 100%; }
+    #desmosCalcLoading { padding: 24px; color: #555; font-size: 0.95rem; }
+    #numworksDrawer.expanded { top: 0 !important; height: 100vh !important; width: 100vw !important; max-width: 100vw !important; }
+    .expand-btn { background: none; border: 1px solid rgba(255,255,255,0.45); color: #fff; border-radius: 6px; padding: 6px 10px; font-size: 0.9rem; font-weight: bold; cursor: pointer; white-space: nowrap; }
     .drawer { display: none; position: fixed; right: 0; top: 52px; height: calc(100% - 52px); background: white; border-left: 2px solid var(--cb-blue); box-shadow: -4px 0 10px rgba(0,0,0,0.15); z-index: 900; padding: 0; overflow: hidden; }
     .drawer.open { display: flex; flex-direction: column; }
     .drawer-header { display: flex; justify-content: space-between; align-items: center; background: var(--cb-blue); color: white; padding: 12px 16px; }
@@ -92,7 +99,7 @@
       <div class="bb-tools">
         <span id="timerDisplay">--:--:--</span>
         <span id="counterDisplay"></span>
-        <button class="bb-tool-btn" onclick="toggleDrawer('numworksDrawer')">NumWorks Calculator</button>
+        <button class="bb-tool-btn" onclick="toggleDrawer('numworksDrawer')">Calculator</button>
         <button class="bb-tool-btn" onclick="toggleDrawer('formulaDrawer')">Formula Sheet</button>
         <button class="bb-tool-btn" onclick="toggleNavigator()">Questions</button>
         <button class="bb-tool-btn" id="flagBtn" onclick="toggleFlag()">Flag for Review</button>
@@ -126,8 +133,8 @@
   </div>
 
   <div id="numworksDrawer" class="drawer" style="width: 620px; max-width: 94vw;">
-    <div class="drawer-header"><h3 style="margin: 0;">NumWorks Calculator</h3><button class="close-btn" onclick="toggleDrawer('numworksDrawer')">&times;</button></div>
-    <div class="drawer-body" style="padding: 0;"><iframe id="numworksFrame" src="" title="NumWorks calculator"></iframe></div>
+    <div class="drawer-header"><h3 style="margin: 0;">Calculator</h3><span class="calc-tabs"><button class="calc-tab active" id="tabNumworks" onclick="switchCalc('numworks')">NumWorks</button><button class="calc-tab" id="tabDesmos" onclick="switchCalc('desmos')">Desmos</button></span><button class="expand-btn" id="calcExpandBtn" onclick="toggleCalcExpand()">Full screen</button><button class="close-btn" onclick="toggleDrawer('numworksDrawer')">&times;</button></div>
+    <div class="drawer-body" style="padding: 0;"><iframe id="numworksFrame" src="" title="NumWorks calculator"></iframe><div id="desmosCalc" style="display: none;"><div id="desmosCalcLoading">Loading the Desmos calculator&hellip;</div></div></div>
   </div>
 
   <div id="formulaDrawer" class="drawer" style="width: 520px; max-width: 94vw;">
@@ -478,10 +485,98 @@
         if (id === 'numworksDrawer') {
           var frame = document.getElementById('numworksFrame');
           if (!frame.getAttribute('src')) frame.setAttribute('src', 'https://www.numworks.com/emulator/graphing/');
+          showCalc('numworks');
+          var dw = document.getElementById('numworksDrawer');
+          dw.classList.remove('expanded');
+          var xb = document.getElementById('calcExpandBtn');
+          if (xb) xb.textContent = 'Full screen';
         }
         el.classList.add('open');
       }
     }
+
+    // Calculator toggle: NumWorks is the default view every time the drawer
+    // opens (Steve's standing choice). Desmos loads lazily on first use via
+    // the official Desmos API - same tab, same drawer, never a navigation,
+    // so switching calculators never counts as leaving the exam.
+    // DESMOS_API_KEY: paste a key from https://www.desmos.com/my-api
+    // (free Desmos account). Desmos API v1.12 (docs: desmos.com/api; the
+    // CDN currently serves v1.12.1 behind the v1.12 URL). The old public
+    // demo key is rejected by Desmos (HTTP 403 "Unrecognized API key"), so
+    // the Desmos tab shows a setup message until a valid key is entered.
+    var DESMOS_API_KEY = '7479aa4d9de4414e93a0f0267931163d';
+    var desmosApiLoading = false;
+    function showCalc(which) {
+      var nw = document.getElementById('numworksFrame');
+      var dc = document.getElementById('desmosCalc');
+      var tabN = document.getElementById('tabNumworks');
+      var tabD = document.getElementById('tabDesmos');
+      if (which === 'desmos') {
+        nw.style.display = 'none';
+        dc.style.display = 'block';
+        tabN.classList.remove('active');
+        tabD.classList.add('active');
+        if (window.__desmosCalc) { try { window.__desmosCalc.resize(); } catch (e) {} }
+      } else {
+        dc.style.display = 'none';
+        nw.style.display = 'block';
+        tabD.classList.remove('active');
+        tabN.classList.add('active');
+      }
+    }
+    function switchCalc(which) {
+      if (which === 'desmos') {
+        showCalc('desmos');
+        initDesmos();
+      } else {
+        showCalc('numworks');
+      }
+    }
+    function initDesmos() {
+      if (window.__desmosCalc) return;
+      if (DESMOS_API_KEY === 'PASTE_YOUR_DESMOS_API_KEY_HERE') {
+        document.getElementById('desmosCalc').innerHTML = '<div id="desmosCalcLoading">Desmos is not set up yet - your teacher needs to add a free Desmos API key (desmos.com/my-api). NumWorks works now.</div>';
+        return;
+      }
+      if (window.Desmos && window.Desmos.GraphingCalculator) {
+        var box = document.getElementById('desmosCalc');
+        box.innerHTML = '';
+        window.__desmosCalc = Desmos.GraphingCalculator(box);
+        return;
+      }
+      if (desmosApiLoading) return;
+      desmosApiLoading = true;
+      var s = document.createElement('script');
+      s.src = 'https://www.desmos.com/api/v1.12/calculator.js?apiKey=' + encodeURIComponent(DESMOS_API_KEY);
+      s.onload = function() {
+        var box = document.getElementById('desmosCalc');
+        box.innerHTML = '';
+        window.__desmosCalc = Desmos.GraphingCalculator(box);
+      };
+      s.onerror = function() {
+        desmosApiLoading = false;
+        document.getElementById('desmosCalc').innerHTML = '<div id="desmosCalcLoading">Could not load the Desmos calculator. Check your connection and try again, or use NumWorks.</div>';
+      };
+      document.head.appendChild(s);
+    }
+    // Fullscreen for the calculator drawer (CSS expansion, not the browser
+    // Fullscreen API, so it works the same in school browsers and can never
+    // steal focus or count as leaving the exam). Covers the full viewport
+    // for whichever calculator tab is active; the NumWorks iframe already
+    // fills its container via CSS, and Desmos is told to resize below.
+    function toggleCalcExpand() {
+      var drawer = document.getElementById('numworksDrawer');
+      var btn = document.getElementById('calcExpandBtn');
+      var expanded = drawer.classList.toggle('expanded');
+      btn.textContent = expanded ? 'Exit full screen' : 'Full screen';
+      if (window.__desmosCalc) { try { window.__desmosCalc.resize(); } catch (e) {} }
+    }
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        var drawer = document.getElementById('numworksDrawer');
+        if (drawer.classList.contains('expanded')) toggleCalcExpand();
+      }
+    });
 
     function nextQuestion() { if (state.index < N - 1) renderQuestion(state.index + 1); }
     function prevQuestion() { if (state.index > 0) renderQuestion(state.index - 1); }
