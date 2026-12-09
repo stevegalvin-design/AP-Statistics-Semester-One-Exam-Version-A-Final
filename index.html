@@ -140,23 +140,24 @@
 
   <div id="formulaDrawer" class="drawer" style="width: 520px; max-width: 94vw;">
     <div class="drawer-header"><h3 style="margin: 0;">AP Statistics Formula Sheet — Semester 1</h3><button class="close-btn" onclick="toggleDrawer('formulaDrawer')">&times;</button></div>
-    <div class="drawer-body" style="font-size: 0.95rem; line-height: 1.6;">
-      <h4>Describing Data</h4>
-      <p>Mean: x&#772; = &Sigma;x / n &nbsp;|&nbsp; IQR = Q<sub>3</sub> &minus; Q<sub>1</sub> &nbsp;|&nbsp; z-score: z = (x &minus; &mu;) / &sigma;</p>
-      <p>Linear transformation (new value = a &middot; old + b): new mean = a &middot; mean + b; new SD = |a| &middot; SD</p>
-      <h4 style="margin-top: 12px;">Probability &amp; Random Variables</h4>
-      <p>P(A &cup; B) = P(A) + P(B) &minus; P(A &cap; B) &nbsp;|&nbsp; P(A|B) = P(A &cap; B) / P(B)</p>
-      <p>Binomial: P(X = k) = C(n, k) p<sup>k</sup>(1 &minus; p)<sup>n&minus;k</sup>; &mu;<sub>X</sub> = np; &sigma;<sub>X</sub> = &radic;(np(1 &minus; p))</p>
-      <p>Normal: z = (x &minus; &mu;) / &sigma;</p>
-      <h4 style="margin-top: 12px;">Sampling Distributions</h4>
-      <p>&mu;<sub>p&#770;</sub> = p &nbsp;|&nbsp; &sigma;<sub>p&#770;</sub> = &radic;(p(1 &minus; p) / n)</p>
-      <p>Conditions: random sample; 10% condition; large counts np &ge; 10 and n(1 &minus; p) &ge; 10</p>
-      <h4 style="margin-top: 12px;">Inference for a Proportion</h4>
-      <p>Confidence interval: p&#770; &plusmn; z* &middot; &radic;(p&#770;(1 &minus; p&#770;) / n)</p>
-      <p>Test statistic: z = (p&#770; &minus; p<sub>0</sub>) / &radic;(p<sub>0</sub>(1 &minus; p<sub>0</sub>) / n)</p>
-      <p>Minimum sample size: n = (z* / ME)<sup>2</sup> &middot; p*(1 &minus; p*) &nbsp;(use p* = 0.5 if no prior estimate)</p>
-      <p>z* values: 1.645 (90%), 1.960 (95%), 2.576 (99%)</p>
-      <p style="margin-top: 12px;"><a href="https://apcentral.collegeboard.org/media/pdf/ap-statistics-formula-tables-sheet.pdf" target="_blank" rel="noopener">College Board AP Statistics formula &amp; tables sheet (PDF)</a></p>
+    <div class="drawer-body" style="font-size: 0.95rem; line-height: 1.9;">
+      <h4>Descriptive Statistics</h4>
+      <p>Mean: x&#772; = <span style="display:inline-block;vertical-align:middle;text-align:center;"><span style="display:block;border-bottom:1px solid currentColor;padding:0 5px;">&Sigma;x<sub>i</sub></span><span style="display:block;padding:0 5px;">n</span></span></p>
+      <p>Sample standard deviation: s = &radic;<span style="display:inline-block;vertical-align:middle;text-align:center;"><span style="display:block;border-bottom:1px solid currentColor;padding:0 5px;">&Sigma;(x<sub>i</sub> &minus; x&#772;)<sup>2</sup></span><span style="display:block;padding:0 5px;">n &minus; 1</span></span></p>
+      <h4 style="margin-top: 12px;">Probability</h4>
+      <p>Addition rule: P(A &cup; B) = P(A) + P(B) &minus; P(A &cap; B)</p>
+      <p>Conditional probability: P(A|B) = <span style="display:inline-block;vertical-align:middle;text-align:center;"><span style="display:block;border-bottom:1px solid currentColor;padding:0 5px;">P(A &cap; B)</span><span style="display:block;padding:0 5px;">P(B)</span></span></p>
+      <h4 style="margin-top: 12px;">Discrete Random Variables</h4>
+      <p>Mean: &mu;<sub>X</sub> = &Sigma;x<sub>i</sub>P(x<sub>i</sub>)</p>
+      <p>Standard deviation: &sigma;<sub>X</sub> = &radic;(&Sigma;(x<sub>i</sub> &minus; &mu;<sub>X</sub>)<sup>2</sup>P(x<sub>i</sub>))</p>
+      <h4 style="margin-top: 12px;">Binomial Distribution</h4>
+      <p>Probability: P(X = x) = C(n, x)p<sup>x</sup>(1 &minus; p)<sup>n&minus;x</sup></p>
+      <p>Mean: &mu; = np</p>
+      <p>Standard deviation: &sigma; = &radic;(np(1 &minus; p))</p>
+      <h4 style="margin-top: 12px;">Sampling Distributions &amp; Inference</h4>
+      <p>Standardized test statistic: <span style="display:inline-block;vertical-align:middle;text-align:center;"><span style="display:block;border-bottom:1px solid currentColor;padding:0 5px;">statistic &minus; parameter</span><span style="display:block;padding:0 5px;">standard error</span></span></p>
+      <p>Confidence interval: estimate &plusmn; (critical value)(standard error)</p>
+      <p>Standard error &mdash; proportion: SE<sub>p&#770;</sub> = &radic;<span style="display:inline-block;vertical-align:middle;text-align:center;"><span style="display:block;border-bottom:1px solid currentColor;padding:0 5px;">p&#770;(1 &minus; p&#770;)</span><span style="display:block;padding:0 5px;">n</span></span></p>
     </div>
   </div>
 
